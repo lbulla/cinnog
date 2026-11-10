@@ -5,9 +5,9 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::prelude;
 use bevy_ecs::prelude::{EntityWorldMut, IntoSystem, SystemInput, World};
 use leptos::prelude::*;
-use leptos_axum::generate_route_list_with_exclusions_and_ssg_and_context;
 #[cfg(feature = "development")]
 use leptos_axum::LeptosRoutes;
+use leptos_axum::generate_route_list_with_exclusions_and_ssg_and_context;
 use std::sync::{Arc, Mutex};
 
 /// The static site generator.
@@ -48,7 +48,7 @@ impl Generator {
         let world = std::mem::replace(self.app.world_mut(), World::new());
         let datalayer = Datalayer::new(world);
         let data = Arc::new(Mutex::new(datalayer));
-        let data_for_route_generation = data.clone();
+        let context = move || provide_context(data.clone());
 
         let conf = get_configuration(None).unwrap();
         let leptos_options = conf.leptos_options.clone();
@@ -57,7 +57,7 @@ impl Generator {
         let (routes, static_data_map) = generate_route_list_with_exclusions_and_ssg_and_context(
             move || shell_fn(leptos_options.clone()),
             None,
-            move || provide_context(data_for_route_generation.clone()),
+            context.clone(),
         );
 
         static_data_map.generate(&conf.leptos_options).await;
@@ -70,16 +70,13 @@ impl Generator {
             println!("listening on http://{}", &addr);
 
             let app = Router::new()
-                .leptos_routes_with_context(
-                    &conf.leptos_options,
-                    routes,
-                    move || provide_context(data.clone()),
-                    {
-                        let leptos_options = conf.leptos_options.clone();
-                        move || shell_fn(leptos_options.clone())
-                    },
-                )
-                .fallback(leptos_axum::file_and_error_handler(shell_fn))
+                .leptos_routes_with_context(&conf.leptos_options, routes, context.clone(), {
+                    let leptos_options = conf.leptos_options.clone();
+                    move || shell_fn(leptos_options.clone())
+                })
+                .fallback(leptos_axum::file_and_error_handler_with_context(
+                    context, shell_fn,
+                ))
                 .with_state(conf.leptos_options);
             let listener = tokio::net::TcpListener::bind(&addr).await?;
             axum::serve(listener, app.into_make_service())
