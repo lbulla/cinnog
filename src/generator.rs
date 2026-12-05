@@ -1,13 +1,17 @@
 use crate::datalayer::Datalayer;
+use crate::output::OutputDir;
+use crate::pipeline::CinnogPlugin;
 use crate::world::DataWorld;
 use bevy_app::{App, Plugins};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::prelude;
 use bevy_ecs::prelude::{EntityWorldMut, IntoSystem, SystemInput, World};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel};
+use bevy_ecs::system::ScheduleSystem;
 use leptos::prelude::*;
-use leptos_axum::generate_route_list_with_exclusions_and_ssg_and_context;
 #[cfg(feature = "development")]
 use leptos_axum::LeptosRoutes;
+use leptos_axum::generate_route_list_with_exclusions_and_ssg_and_context;
 use std::sync::{Arc, Mutex};
 
 /// The static site generator.
@@ -19,9 +23,11 @@ pub struct Generator {
 }
 
 impl Generator {
-    /// Create a new, empty [`Generator`]
+    /// Create a new [`Generator`] with the [`CinnogPlugin`] added
     pub fn new() -> Self {
-        Generator { app: App::new() }
+        let mut app = App::new();
+        app.add_plugins(CinnogPlugin);
+        Generator { app }
     }
 
     /// Insert a [`Resource`] to the [`Generator`]
@@ -36,6 +42,16 @@ impl Generator {
         self
     }
 
+    /// Add systems to a schedule
+    pub fn add_systems<M>(
+        &mut self,
+        schedule: impl ScheduleLabel,
+        systems: impl IntoScheduleConfigs<ScheduleSystem, M>,
+    ) -> &mut Self {
+        self.app.add_systems(schedule, systems);
+        self
+    }
+
     /// Build the static site.
     ///
     /// If the `development` feature is enabled, this method will serve the static site using
@@ -44,14 +60,16 @@ impl Generator {
     where
         IV: IntoView + 'static,
     {
+        let conf = get_configuration(None).unwrap();
+        let leptos_options = conf.leptos_options.clone();
+
+        self.app
+            .insert_resource(OutputDir(leptos_options.site_root.as_ref().into()));
         self.app.update();
         let world = std::mem::replace(self.app.world_mut(), World::new());
         let datalayer = Datalayer::new(world);
         let data = Arc::new(Mutex::new(datalayer));
         let data_for_route_generation = data.clone();
-
-        let conf = get_configuration(None).unwrap();
-        let leptos_options = conf.leptos_options.clone();
 
         #[cfg_attr(not(feature = "development"), allow(unused_variables))]
         let (routes, static_data_map) = generate_route_list_with_exclusions_and_ssg_and_context(

@@ -12,7 +12,7 @@ categories = ["web-programming"]
 readme = "README.md"
 
 [dependencies]
-leptos = { version = "0.8" }
+leptos = { version = "0.8", optional = true }
 leptos_axum = { version = "0.8", optional = true }
 leptos_router = { version = "0.8", optional = true }
 # leptos = { path = "../leptos/leptos" }
@@ -20,7 +20,7 @@ leptos_router = { version = "0.8", optional = true }
 # leptos_router = { path = "../leptos/router", optional = true }
 
 bevy_ecs = { version = "0.20", features = ["serialize"]}
-bevy_app = { version = "0.20", optional = true }
+bevy_app = { version = "0.20" }
 #bevy_ecs = { path = "../bevy/crates/bevy_ecs" }
 #bevy_app = { path = "../bevy/crates/bevy_app" }
 
@@ -36,7 +36,11 @@ gray_matter = { version = "0.3", optional = true }
 pulldown-cmark = { version = "0.13.6", optional = true }
 
 [features]
+leptos = ["dep:leptos"]
 development = []
-generator = ["dep:bevy_app", "dep:axum", "dep:tokio", "dep:tower", "dep:tower-http", "dep:leptos_axum", "dep:leptos_router", "dep:tokio-util"]
-ron = ["dep:bevy_app", "dep:serde", "dep:ron"]
-markdown = ["dep:bevy_app", "dep:serde", "dep:gray_matter", "dep:pulldown-cmark"]
+generator = ["leptos", "dep:axum", "dep:tokio", "dep:tower", "dep:tower-http", "dep:leptos_axum", "dep:leptos_router", "dep:tokio-util"]
+ron = ["dep:serde", "dep:ron"]
+markdown = ["dep:serde", "dep:gray_matter", "dep:pulldown-cmark"]
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,75 +1,43 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
-//! Cinnog is an experimental static site generator using [Leptos](https://www.leptos.dev/)
+//! Cinnog is an experimental static site generator with Bevy ECS as its data layer.
 //!
-//! ## Datalayer
-//! Cinnog uses Bevy ECS as [`Datalayer`] to simplify site data preparation and handling.
-//! Before building the site, you can add any data into the datalayer or manipulate already
-//! existing data.
-//! During site generation, your Leptos components can query the data layer and generate
-//! content based on it. Example workflows are automatic conversion of markdown files to HTML,
-//! or resizing all media content.
+//! Add the [`CinnogPlugin`] to a Bevy [`App`](bevy_app::App) and add systems to its phases:
+//! [`Source`], [`Transform`], [`Route`], [`Render`] and [`Emit`].
 
+#[cfg(feature = "leptos")]
 mod datalayer;
 /// Filling and preparing the datalayer for site generation.
 #[cfg(feature = "generator")]
 pub mod generator;
 /// Load and convert different types of files.
 pub mod loaders;
+/// Outputs of the site.
+pub mod output;
+/// The build phases and the core plugin.
+pub mod pipeline;
 /// Access to the ECS world
+#[cfg(feature = "leptos")]
 pub mod world;
 
-use crate::datalayer::Datalayer;
-use crate::world::DataWorld;
+pub use output::{Contents, OutputDir, OutputPath};
+pub use pipeline::{CinnogPlugin, Emit, Produces, Render, Route, Source, Transform};
+
+/// Commonly used types.
+pub mod prelude {
+    pub use crate::output::{Contents, OutputDir, OutputPath};
+    pub use crate::pipeline::{CinnogPlugin, Emit, Produces, Render, Route, Source, Transform};
+}
+
+#[cfg(feature = "leptos")]
+mod context;
+#[cfg(feature = "leptos")]
+pub use context::{expect_resource, run_system, run_system_with_input, use_resource};
+
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{EntityCommands, IntoSystem, SystemInput};
-use leptos::prelude::expect_context;
-use std::any::type_name;
+use bevy_ecs::system::EntityCommands;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
-
-/// Expect a resource from the data layer.
-///
-/// Panics when the resource cannot be found. See [`use_resource`] for optional resources.
-pub fn expect_resource<R: Resource + Clone>() -> R {
-    use_resource::<R>().unwrap_or_else(|| {
-        panic!(
-            "Expected resource {}, but it didn't exist",
-            type_name::<R>()
-        )
-    })
-}
-
-/// Execute a system against the datalayer.
-pub fn run_system<S, R, T>(system: S) -> R
-where
-    S: IntoSystem<(), R, T> + 'static,
-    R: 'static,
-{
-    run_system_with_input(system, ())
-}
-
-/// Execute a system with given inputs against the datalayer.
-pub fn run_system_with_input<S, I, R, T>(system: S, input: I::Inner<'_>) -> R
-where
-    S: IntoSystem<I, R, T> + 'static,
-    R: 'static,
-    I: SystemInput + 'static,
-{
-    let cinnog = expect_context::<Arc<Mutex<Datalayer>>>();
-    let mut data_layer = cinnog.lock().unwrap();
-
-    data_layer.run(system, input)
-}
-
-/// Use a resource from the data layer.
-pub fn use_resource<R: Resource + Clone>() -> Option<R> {
-    let cinnog = expect_context::<Arc<Mutex<Datalayer>>>();
-    let lock = cinnog.lock().unwrap();
-    lock.get_resource()
-}
 
 /// The name of the file that this entity represents.
 #[derive(Component, Clone, Debug)]
