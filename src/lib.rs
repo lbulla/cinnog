@@ -22,6 +22,8 @@ mod problems;
 pub mod serve;
 /// Bringing files into the data layer.
 pub mod source;
+/// Copying files into the site unchanged.
+pub mod static_files;
 #[cfg(feature = "serve")]
 mod watch;
 
@@ -29,6 +31,7 @@ pub use data::{Data, Extract, Html};
 pub use output::{Contents, OutputDir, OutputPath};
 pub use pipeline::{CinnogPlugin, Emit, Produces, Render, Route, Source, Transform};
 pub use source::{FileSource, SourceFile, SourceIndex};
+pub use static_files::StaticFiles;
 
 /// Commonly used types.
 pub mod prelude {
@@ -44,6 +47,7 @@ pub mod prelude {
     #[cfg(feature = "serve")]
     pub use crate::serve::{ServeAddr, ServePlugin};
     pub use crate::source::{FileSource, SourceFile, SourceIndex};
+    pub use crate::static_files::{StaticFile, StaticFiles};
 }
 
 #[cfg(feature = "leptos")]
