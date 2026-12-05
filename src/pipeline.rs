@@ -1,8 +1,9 @@
-use crate::output::{OutputDir, write_outputs};
+use crate::output::{OutputDir, WriteToDisk, write_outputs};
 use bevy_app::{App, MainScheduleOrder, Plugin, Update};
 use bevy_ecs::component::Component;
 use bevy_ecs::schedule::{
-    InternedScheduleLabel, LogLevel, ScheduleBuildSettings, ScheduleLabel, SystemSet,
+    InternedScheduleLabel, IntoScheduleConfigs, LogLevel, ScheduleBuildSettings, ScheduleLabel,
+    SystemSet,
 };
 use core::fmt;
 use core::hash::{Hash, Hasher};
@@ -104,6 +105,6 @@ impl Plugin for CinnogPlugin {
             });
         }
 
-        app.add_systems(Emit, write_outputs);
+        app.add_systems(Emit, write_outputs.in_set(WriteToDisk));
     }
 }

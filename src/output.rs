@@ -2,6 +2,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::error::Result;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Query, Res};
 use std::collections::HashMap;
 use std::fmt;
@@ -114,7 +115,9 @@ impl From<&str> for Contents {
     }
 }
 
-/// Where outputs are written; defaults to `dist`. Nothing in it is ever deleted.
+/// Where outputs are written; defaults to `dist`.
+///
+/// Files in it are never deleted, so outputs that no longer exist stay until it is cleared.
 #[derive(Resource, Clone, Debug)]
 pub struct OutputDir(pub PathBuf);
 
@@ -147,14 +150,17 @@ impl fmt::Display for EmitError {
 
 impl std::error::Error for EmitError {}
 
-pub(crate) fn write_outputs(
-    outputs: Query<(Entity, &OutputPath, Option<&Contents>)>,
-    output_dir: Res<OutputDir>,
-) -> Result {
+pub(crate) type Outputs<'w, 's> =
+    Query<'w, 's, (Entity, &'static OutputPath, Option<&'static Contents>)>;
+
+/// Files relative to the [`OutputDir`], checked to be complete and free of conflicts.
+pub(crate) fn collect_files<'a>(
+    outputs: &'a Outputs,
+) -> Result<HashMap<PathBuf, &'a Contents>, EmitError> {
     let mut problems = vec![];
     let mut files: HashMap<PathBuf, (&OutputPath, &Contents)> = HashMap::new();
 
-    for (entity, path, contents) in &outputs {
+    for (entity, path, contents) in outputs {
         let file = match path.file_path() {
             Ok(file) => file,
             Err(error) => {
@@ -178,10 +184,19 @@ pub(crate) fn write_outputs(
 
     if !problems.is_empty() {
         problems.sort();
-        return Err(EmitError(problems).into());
+        return Err(EmitError(problems));
     }
+    Ok(files
+        .into_iter()
+        .map(|(file, (_, contents))| (file, contents))
+        .collect())
+}
 
-    for (file, (_, contents)) in files {
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct WriteToDisk;
+
+pub(crate) fn write_outputs(outputs: Outputs, output_dir: Res<OutputDir>) -> Result {
+    for (file, contents) in collect_files(&outputs)? {
         let file = output_dir.path().join(file);
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent)?;
