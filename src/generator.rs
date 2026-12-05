@@ -67,7 +67,7 @@ impl Generator {
             use axum::Router;
 
             let addr = conf.leptos_options.site_addr;
-            println!("listening on http://{}", &addr);
+            println!("listening on http://{addr}");
 
             let app = Router::new()
                 .leptos_routes_with_context(

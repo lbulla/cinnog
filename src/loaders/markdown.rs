@@ -55,23 +55,30 @@ pub trait MarkdownDataLayer {
     ) -> &mut Self;
 }
 
+impl MarkdownDataLayer for App {
+    fn add_markdown_directory<M: Ingest + DeserializeOwned + Sync + Send + 'static>(
+        &mut self,
+        directory: impl Into<String>,
+    ) -> &mut Self {
+        self.init_resource::<MarkdownDirectories<M>>();
+        if !self.is_plugin_added::<ReadMarkdown<M>>() {
+            self.add_plugins(ReadMarkdown::<M>::new());
+        }
+
+        let mut directories = self.world_mut().resource_mut::<MarkdownDirectories<M>>();
+        directories.directories.push(directory.into());
+
+        self
+    }
+}
+
 #[cfg(feature = "generator")]
 impl MarkdownDataLayer for Generator {
     fn add_markdown_directory<M: Ingest + DeserializeOwned + Sync + Send + 'static>(
         &mut self,
         directory: impl Into<String>,
     ) -> &mut Self {
-        self.app.init_resource::<MarkdownDirectories<M>>();
-        if !self.app.is_plugin_added::<ReadMarkdown<M>>() {
-            self.add_plugins(ReadMarkdown::<M>::new());
-        }
-
-        let mut directories = self
-            .app
-            .world_mut()
-            .resource_mut::<MarkdownDirectories<M>>();
-        directories.directories.push(directory.into());
-
+        self.app.add_markdown_directory::<M>(directory);
         self
     }
 }

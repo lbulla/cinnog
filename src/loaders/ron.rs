@@ -26,20 +26,30 @@ pub trait RonDataLayer {
     ) -> &mut Self;
 }
 
+impl RonDataLayer for App {
+    fn add_ron_directory<R: Ingest + DeserializeOwned + Sync + Send + 'static>(
+        &mut self,
+        directory: impl Into<String>,
+    ) -> &mut Self {
+        self.init_resource::<RonDirectories<R>>();
+        if !self.is_plugin_added::<ReadRon<R>>() {
+            self.add_plugins(ReadRon::<R>::new());
+        }
+
+        let mut directories = self.world_mut().resource_mut::<RonDirectories<R>>();
+        directories.directories.push(directory.into());
+
+        self
+    }
+}
+
 #[cfg(feature = "generator")]
 impl RonDataLayer for Generator {
     fn add_ron_directory<R: Ingest + DeserializeOwned + Sync + Send + 'static>(
         &mut self,
         directory: impl Into<String>,
     ) -> &mut Self {
-        self.app.init_resource::<RonDirectories<R>>();
-        if !self.app.is_plugin_added::<ReadRon<R>>() {
-            self.add_plugins(ReadRon::<R>::new());
-        }
-
-        let mut directories = self.app.world_mut().resource_mut::<RonDirectories<R>>();
-        directories.directories.push(directory.into());
-
+        self.app.add_ron_directory::<R>(directory);
         self
     }
 }

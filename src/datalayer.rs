@@ -10,6 +10,7 @@ pub struct Datalayer {
 }
 
 impl Datalayer {
+    #[cfg(feature = "generator")]
     pub fn new(world: World) -> Datalayer {
         Datalayer { world }
     }
