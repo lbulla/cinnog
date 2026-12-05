@@ -1,5 +1,10 @@
 # Cinnog Changelog
 
+## 0.7.0 - 05.12.2026
+- update to Bevy ECS 0.20
+- update to ron 0.12 and gray_matter 0.3
+- updated other dependencies
+
 ## 0.6.0 - 16.03.2026
 - update to Bevy ECS 0.18
 - updated other dependencies

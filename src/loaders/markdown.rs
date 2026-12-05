@@ -127,10 +127,11 @@ fn read_markdown<FrontMatter: Ingest + DeserializeOwned + Sync + Send + 'static>
 ) -> io::Result<Entity> {
     let file = read_to_string(path)?;
     let matter = Matter::<YAML>::new();
-    let markdown = matter.parse(&file);
+    let markdown = matter
+        .parse::<FrontMatter>(&file)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let mut file = commands.spawn(());
-    if let Some(front_matter) = markdown.data {
-        let parsed_front_matter = front_matter.deserialize::<FrontMatter>()?;
+    if let Some(parsed_front_matter) = markdown.data {
         parsed_front_matter.ingest_path(&mut file, path);
         parsed_front_matter.ingest(&mut file);
     }
