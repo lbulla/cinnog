@@ -137,7 +137,7 @@ pub struct EmitError(pub Vec<String>);
 
 impl fmt::Display for EmitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "failed to write the site ({} problems):", self.0.len())?;
+        writeln!(f, "failed to write the site:")?;
         for problem in &self.0 {
             writeln!(f, "  - {problem}")?;
         }

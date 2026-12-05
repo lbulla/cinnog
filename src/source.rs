@@ -101,7 +101,7 @@ impl SourceFile {
 
 /// Maps file paths to the entities created from them.
 #[derive(Resource, Default, Debug)]
-pub struct SourceIndex(HashMap<PathBuf, Entity>);
+pub struct SourceIndex(pub(crate) HashMap<PathBuf, Entity>);
 
 impl SourceIndex {
     /// The entity created from the file at `path`, as written in [`SourceFile::path`].
@@ -111,23 +111,28 @@ impl SourceIndex {
 }
 
 #[derive(Resource, Default)]
-struct FileSources(Vec<FileSourceConfig>);
+pub(crate) struct FileSources(pub(crate) Vec<FileSourceConfig>);
 
-struct FileSourceConfig {
-    pattern: Pattern,
+pub(crate) struct FileSourceConfig {
+    pub(crate) pattern: Pattern,
     bundle_name: &'static str,
     insert_bundle: Box<dyn Fn(&mut EntityCommands) + Send + Sync>,
 }
 
-struct Pattern {
+pub(crate) struct Pattern {
     original: String,
-    base: PathBuf,
-    matcher: Matcher,
+    pub(crate) base: PathBuf,
+    pub(crate) matcher: Matcher,
 }
 
-enum Matcher {
+pub(crate) enum Matcher {
     File(PathBuf),
-    Glob(GlobMatcher),
+    Glob {
+        glob: GlobMatcher,
+        /// Whether matches can be in subdirectories of the base
+        #[cfg_attr(not(feature = "serve"), allow(dead_code))]
+        nested: bool,
+    },
 }
 
 impl Pattern {
@@ -142,14 +147,27 @@ impl Pattern {
                 matcher: Matcher::File(path.file_name().map(PathBuf::from).unwrap_or_default()),
             };
         };
-        let glob = GlobBuilder::new(&segments[first_glob..].join("/"))
+        let remainder = segments[first_glob..].join("/");
+        let glob = GlobBuilder::new(&remainder)
             .literal_separator(true)
             .build()
             .unwrap_or_else(|error| panic!("invalid FileSource pattern `{pattern}`: {error}"));
         Pattern {
             original: pattern.to_owned(),
             base: segments[..first_glob].join("/").into(),
-            matcher: Matcher::Glob(glob.compile_matcher()),
+            matcher: Matcher::Glob {
+                glob: glob.compile_matcher(),
+                nested: remainder.contains('/') || remainder.contains("**"),
+            },
+        }
+    }
+
+    /// `base`, or the working directory if it is empty
+    pub(crate) fn root(&self) -> &Path {
+        if self.base.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            &self.base
         }
     }
 
@@ -161,14 +179,9 @@ impl Pattern {
                 io::ErrorKind::NotFound,
                 format!("`{}` is not a file", self.base.join(name).display()),
             )),
-            Matcher::Glob(glob) => {
-                let root = if self.base.as_os_str().is_empty() {
-                    Path::new(".")
-                } else {
-                    &self.base
-                };
+            Matcher::Glob { glob, .. } => {
                 let mut files = vec![];
-                walk(root, Path::new(""), &mut files)?;
+                walk(self.root(), Path::new(""), &mut files)?;
                 files.retain(|file| glob.is_match(file));
                 Ok(files)
             }
@@ -176,7 +189,7 @@ impl Pattern {
     }
 }
 
-fn walk(directory: &Path, relative: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
+pub(crate) fn walk(directory: &Path, relative: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
     let mut entries = fs::read_dir(directory)
         .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", directory.display())))?
         .collect::<io::Result<Vec<_>>>()?;

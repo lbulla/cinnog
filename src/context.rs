@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{IntoSystem, SystemInput};
+use bevy_ecs::system::{IntoSystem, RunSystemOnce, SystemInput};
 use bevy_ecs::world::World;
 use leptos::prelude::expect_context;
 use std::any::type_name;
@@ -45,8 +45,7 @@ pub fn use_resource<R: Resource + Clone>() -> Option<R> {
 /// Run a system against the data layer.
 pub fn run_system<S, R, T>(system: S) -> R
 where
-    S: IntoSystem<(), R, T> + 'static,
-    R: 'static,
+    S: IntoSystem<(), R, T>,
 {
     run_system_with_input(system, ())
 }
@@ -54,13 +53,12 @@ where
 /// Run a system with input against the data layer.
 pub fn run_system_with_input<S, I, R, T>(system: S, input: I::Inner<'_>) -> R
 where
-    S: IntoSystem<I, R, T> + 'static,
-    R: 'static,
-    I: SystemInput + 'static,
+    S: IntoSystem<I, R, T>,
+    I: SystemInput,
 {
     with_world(|world| {
         world
-            .run_system_cached_with(system, input)
+            .run_system_once_with(system, input)
             .unwrap_or_else(|error| panic!("failed to run system: {error}"))
     })
 }

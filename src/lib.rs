@@ -17,8 +17,13 @@ pub mod output;
 /// The build phases and the core plugin.
 pub mod pipeline;
 mod problems;
+/// A development server for the built site.
+#[cfg(feature = "serve")]
+pub mod serve;
 /// Bringing files into the data layer.
 pub mod source;
+#[cfg(feature = "serve")]
+mod watch;
 
 pub use data::{Data, Extract, Html};
 pub use output::{Contents, OutputDir, OutputPath};
@@ -36,6 +41,8 @@ pub mod prelude {
     pub use crate::leptos_ssr::{LeptosPage, LeptosPlugin};
     pub use crate::output::{Contents, OutputDir, OutputPath};
     pub use crate::pipeline::{CinnogPlugin, Emit, Produces, Render, Route, Source, Transform};
+    #[cfg(feature = "serve")]
+    pub use crate::serve::{ServeAddr, ServePlugin};
     pub use crate::source::{FileSource, SourceFile, SourceIndex};
 }
 

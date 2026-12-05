@@ -12,7 +12,7 @@ categories = ["web-programming"]
 readme = "README.md"
 
 [dependencies]
-bevy_ecs = { version = "0.20", features = ["serialize"] }
+bevy_ecs = { version = "0.20", features = ["serialize", "debug"] }
 bevy_app = { version = "0.20" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -24,6 +24,9 @@ leptos_integration_utils = { version = "0.8", optional = true }
 any_spawner = { version = "0.3", features = ["tokio"], optional = true }
 tokio = { version = "1.54", features = ["rt"], optional = true }
 futures = { version = "0.3", optional = true }
+tiny_http = { version = "0.12", optional = true }
+mime_guess = { version = "2", optional = true }
+notify-debouncer-full = { version = "0.7", optional = true }
 
 ron = { version = "0.12", optional = true }
 gray_matter = { version = "0.3", optional = true }
@@ -31,7 +34,8 @@ pulldown-cmark = { version = "0.13.6", optional = true }
 
 [features]
 leptos = ["dep:leptos"]
-leptos-ssr = ["leptos", "leptos/ssr", "dep:leptos_meta", "leptos_meta/ssr", "dep:leptos_integration_utils", "dep:any_spawner", "dep:tokio", "dep:futures"]
+leptos-ssr = ["serve", "leptos", "leptos/ssr", "dep:leptos_meta", "leptos_meta/ssr", "dep:leptos_integration_utils", "dep:any_spawner", "dep:tokio", "dep:futures"]
+serve = ["dep:tiny_http", "dep:mime_guess", "dep:notify-debouncer-full"]
 ron = ["dep:ron"]
 markdown = ["dep:gray_matter", "dep:pulldown-cmark"]
 
