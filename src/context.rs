@@ -1,3 +1,4 @@
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, RunSystemOnce, SystemInput};
@@ -25,6 +26,22 @@ fn with_world<T>(f: impl FnOnce(&mut World) -> T) -> T {
 /// The entity of the page being rendered.
 pub fn use_page() -> Entity {
     expect_context::<CurrentPage>().0
+}
+
+/// Panics if the page's entity doesn't have the component. See [`use_page_component`].
+pub fn expect_page_component<C: Component + Clone>() -> C {
+    use_page_component::<C>().unwrap_or_else(|| {
+        panic!(
+            "expected the page to have component {}, but it didn't",
+            type_name::<C>()
+        )
+    })
+}
+
+/// A clone of a component of the page's entity.
+pub fn use_page_component<C: Component + Clone>() -> Option<C> {
+    let page = use_page();
+    with_world(|world| world.get::<C>(page).cloned())
 }
 
 /// Panics if the resource does not exist. See [`use_resource`].

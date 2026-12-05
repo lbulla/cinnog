@@ -49,4 +49,7 @@ pub mod prelude {
 #[cfg(feature = "leptos")]
 mod context;
 #[cfg(feature = "leptos")]
-pub use context::{expect_resource, run_system, run_system_with_input, use_page, use_resource};
+pub use context::{
+    expect_page_component, expect_resource, run_system, run_system_with_input, use_page,
+    use_page_component, use_resource,
+};

@@ -10,14 +10,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::error::Result;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{EntityRef, World};
 use futures::stream::once;
 use futures::{FutureExt, StreamExt};
 use leptos::config::{LeptosOptions, get_configuration};
 use leptos::prelude::*;
 use leptos_integration_utils::{BoxedFnOnce, PinnedFuture, PinnedStream, build_response};
 use leptos_meta::{ServerMetaContext, provide_meta_context};
-use std::any::Any;
+use std::any::{Any, type_name};
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -62,16 +62,60 @@ impl Plugin for LeptosPlugin {
     }
 }
 
-/// The Leptos component rendered for this entity.
+/// The Leptos view rendered for this entity.
 #[derive(Component, Clone)]
-pub struct LeptosPage(Arc<dyn Fn() -> AnyView + Send + Sync>);
+pub struct LeptosPage(Arc<ViewOfEntity>);
+
+type ViewOfEntity = dyn Fn(EntityRef) -> Result<PageView, String> + Send + Sync;
+type PageView = Box<dyn Fn() -> AnyView + Send + Sync>;
 
 impl LeptosPage {
-    /// Usually a component without props, e.g. `LeptosPage::new(BlogPost)`
-    pub fn new<IV: IntoView + 'static>(view: impl Fn() -> IV + Send + Sync + 'static) -> Self {
-        LeptosPage(Arc::new(move || view().into_any()))
+    /// The parameters of `page` are components of this entity, e.g. a component without props
+    /// like `LeptosPage::new(HomePage)`, or
+    /// `LeptosPage::new(|meta: PostMeta, html: Html| view! { <BlogPost meta html /> })`.
+    pub fn new<Marker>(page: impl PageFn<Marker>) -> Self {
+        let page = Arc::new(page);
+        LeptosPage(Arc::new(move |entity| page.clone().view(entity)))
     }
 }
+
+/// A function returning a view, with up to eight cloneable components as parameters.
+pub trait PageFn<Marker>: Send + Sync + 'static {
+    /// Clones the parameters from the entity, or names the first missing one.
+    fn view(self: Arc<Self>, entity: EntityRef) -> Result<PageView, String>;
+}
+
+macro_rules! impl_page_fn {
+    ($($param:ident),*) => {
+        impl<F, IV, $($param),*> PageFn<fn($($param),*) -> IV> for F
+        where
+            F: Fn($($param),*) -> IV + Send + Sync + 'static,
+            IV: IntoView + 'static,
+            $($param: Component + Clone,)*
+        {
+            #[allow(non_snake_case, unused_variables)]
+            fn view(self: Arc<Self>, entity: EntityRef) -> Result<PageView, String> {
+                $(
+                    let $param = entity
+                        .get::<$param>()
+                        .ok_or_else(|| type_name::<$param>().to_owned())?
+                        .clone();
+                )*
+                Ok(Box::new(move || self($($param.clone()),*).into_any()))
+            }
+        }
+    };
+}
+
+impl_page_fn!();
+impl_page_fn!(A);
+impl_page_fn!(A, B);
+impl_page_fn!(A, B, C);
+impl_page_fn!(A, B, C, D);
+impl_page_fn!(A, B, C, D, E);
+impl_page_fn!(A, B, C, D, E, F1);
+impl_page_fn!(A, B, C, D, E, F1, G);
+impl_page_fn!(A, B, C, D, E, F1, G, H);
 
 #[derive(Resource, Clone)]
 struct LeptosRenderer {
@@ -81,15 +125,21 @@ struct LeptosRenderer {
 
 fn render_pages(world: &mut World) -> Result {
     let renderer = world.resource::<LeptosRenderer>().clone();
-    let pages: Vec<Page> = world
+    let routed: Vec<(Entity, OutputPath, LeptosPage)> = world
         .query::<(Entity, &OutputPath, &LeptosPage)>()
         .iter(world)
-        .map(|(entity, path, page)| Page {
-            entity,
-            path: path.clone(),
-            view: page.clone(),
-        })
+        .map(|(entity, path, page)| (entity, path.clone(), page.clone()))
         .collect();
+    let mut pages = Vec::with_capacity(routed.len());
+    let mut missing_data = vec![];
+    for (entity, path, page) in routed {
+        match (page.0)(world.entity(entity)) {
+            Ok(view) => pages.push(Page { entity, path, view }),
+            Err(component) => missing_data.push(format!(
+                "`{path}` needs `{component}`, which its entity doesn't have"
+            )),
+        }
+    }
 
     // Components query the world through the Leptos context while it is moved out here.
     let shared: SharedWorld = Arc::new(Mutex::new(Some(std::mem::take(world))));
@@ -108,7 +158,7 @@ fn render_pages(world: &mut World) -> Result {
     for (entity, html) in rendered.pages {
         world.entity_mut(entity).insert(Contents::from(html));
     }
-    report(rendered.problems)
+    report(missing_data.into_iter().chain(rendered.problems).collect())
 }
 
 struct Rendered {
@@ -119,7 +169,7 @@ struct Rendered {
 struct Page {
     entity: Entity,
     path: OutputPath,
-    view: LeptosPage,
+    view: PageView,
 }
 
 fn render_on_new_runtime(
@@ -163,7 +213,7 @@ fn panic_message(panic: &(dyn Any + Send)) -> &str {
 async fn render_page(
     renderer: &LeptosRenderer,
     entity: Entity,
-    page: LeptosPage,
+    page: PageView,
     shared: SharedWorld,
 ) -> String {
     let (meta_context, meta_output) = ServerMetaContext::new();
@@ -171,7 +221,7 @@ async fn render_page(
     let options = renderer.options.clone();
     let (owner, stream) = build_response(
         // built lazily, so its meta tags are registered after the shell's and take precedence
-        move || shell(options, (move || (page.0)()).into_any()),
+        move || shell(options, (move || page()).into_any()),
         move || {
             provide_context(meta_context);
             provide_meta_context();
