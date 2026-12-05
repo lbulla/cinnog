@@ -7,13 +7,11 @@
 
 /// Structured data and its typed extraction.
 pub mod data;
-#[cfg(feature = "leptos")]
-mod datalayer;
 /// Plugins for file formats.
 pub mod formats;
-/// Filling and preparing the datalayer for site generation.
-#[cfg(feature = "generator")]
-pub mod generator;
+/// Rendering Leptos components into pages.
+#[cfg(feature = "leptos-ssr")]
+pub mod leptos_ssr;
 /// Outputs of the site.
 pub mod output;
 /// The build phases and the core plugin.
@@ -21,9 +19,6 @@ pub mod pipeline;
 mod problems;
 /// Bringing files into the data layer.
 pub mod source;
-/// Access to the ECS world
-#[cfg(feature = "leptos")]
-pub mod world;
 
 pub use data::{Data, Extract, Html};
 pub use output::{Contents, OutputDir, OutputPath};
@@ -37,6 +32,8 @@ pub mod prelude {
     pub use crate::formats::markdown::{Markdown, MarkdownPlugin};
     #[cfg(feature = "ron")]
     pub use crate::formats::ron::RonPlugin;
+    #[cfg(feature = "leptos-ssr")]
+    pub use crate::leptos_ssr::{LeptosPage, LeptosPlugin};
     pub use crate::output::{Contents, OutputDir, OutputPath};
     pub use crate::pipeline::{CinnogPlugin, Emit, Produces, Render, Route, Source, Transform};
     pub use crate::source::{FileSource, SourceFile, SourceIndex};
@@ -45,4 +42,4 @@ pub mod prelude {
 #[cfg(feature = "leptos")]
 mod context;
 #[cfg(feature = "leptos")]
-pub use context::{expect_resource, run_system, run_system_with_input, use_resource};
+pub use context::{expect_resource, run_system, run_system_with_input, use_page, use_resource};

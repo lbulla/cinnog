@@ -12,40 +12,35 @@ categories = ["web-programming"]
 readme = "README.md"
 
 [dependencies]
-leptos = { version = "0.8", optional = true }
-leptos_axum = { version = "0.8", optional = true }
-leptos_router = { version = "0.8", optional = true }
-# leptos = { path = "../leptos/leptos" }
-# leptos_axum = { path = "../leptos/integrations/axum", optional = true }
-# leptos_router = { path = "../leptos/router", optional = true }
-
-bevy_ecs = { version = "0.20", features = ["serialize"]}
+bevy_ecs = { version = "0.20", features = ["serialize"] }
 bevy_app = { version = "0.20" }
-#bevy_ecs = { path = "../bevy/crates/bevy_ecs" }
-#bevy_app = { path = "../bevy/crates/bevy_app" }
-
-axum = { version = "0.8", optional = true }
-tokio = { version = "1.54", features = ["full"], optional = true }
-tower = { version = "0.5", features = ["full"], optional = true }
-tower-http = { version = "0.6", features = ["full"], optional = true }
-tokio-util = { version = "0.7", features = ["rt"], optional = true }
-
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 globset = "0.4"
+
+leptos = { version = "0.8", optional = true }
+leptos_meta = { version = "0.8", optional = true }
+leptos_integration_utils = { version = "0.8", optional = true }
+any_spawner = { version = "0.3", features = ["tokio"], optional = true }
+tokio = { version = "1.54", features = ["rt"], optional = true }
+futures = { version = "0.3", optional = true }
+
 ron = { version = "0.12", optional = true }
 gray_matter = { version = "0.3", optional = true }
 pulldown-cmark = { version = "0.13.6", optional = true }
 
 [features]
 leptos = ["dep:leptos"]
-development = []
-generator = ["leptos", "dep:axum", "dep:tokio", "dep:tower", "dep:tower-http", "dep:leptos_axum", "dep:leptos_router", "dep:tokio-util"]
+leptos-ssr = ["leptos", "leptos/ssr", "dep:leptos_meta", "leptos_meta/ssr", "dep:leptos_integration_utils", "dep:any_spawner", "dep:tokio", "dep:futures"]
 ron = ["dep:ron"]
 markdown = ["dep:gray_matter", "dep:pulldown-cmark"]
 
 [dev-dependencies]
 tempfile = "3"
+
+[[test]]
+name = "leptos"
+required-features = ["leptos-ssr"]
 
 [[test]]
 name = "sources"

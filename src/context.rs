@@ -1,24 +1,48 @@
-use crate::datalayer::Datalayer;
-use crate::world::DataWorld;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, SystemInput};
+use bevy_ecs::world::World;
 use leptos::prelude::expect_context;
 use std::any::type_name;
 use std::sync::{Arc, Mutex};
 
-/// Expect a resource from the data layer.
-///
-/// Panics when the resource cannot be found. See [`use_resource`] for optional resources.
+/// `None` outside of rendering
+pub(crate) type SharedWorld = Arc<Mutex<Option<World>>>;
+
+#[derive(Clone, Copy)]
+pub(crate) struct CurrentPage(pub Entity);
+
+fn with_world<T>(f: impl FnOnce(&mut World) -> T) -> T {
+    let world = expect_context::<SharedWorld>();
+    let mut world = world
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    f(world
+        .as_mut()
+        .expect("the data layer is only available while rendering"))
+}
+
+/// The entity of the page being rendered.
+pub fn use_page() -> Entity {
+    expect_context::<CurrentPage>().0
+}
+
+/// Panics if the resource does not exist. See [`use_resource`].
 pub fn expect_resource<R: Resource + Clone>() -> R {
     use_resource::<R>().unwrap_or_else(|| {
         panic!(
-            "Expected resource {}, but it didn't exist",
+            "expected resource {}, but it didn't exist",
             type_name::<R>()
         )
     })
 }
 
-/// Execute a system against the datalayer.
+/// A clone of a resource from the data layer.
+pub fn use_resource<R: Resource + Clone>() -> Option<R> {
+    with_world(|world| world.get_resource::<R>().cloned())
+}
+
+/// Run a system against the data layer.
 pub fn run_system<S, R, T>(system: S) -> R
 where
     S: IntoSystem<(), R, T> + 'static,
@@ -27,22 +51,16 @@ where
     run_system_with_input(system, ())
 }
 
-/// Execute a system with given inputs against the datalayer.
+/// Run a system with input against the data layer.
 pub fn run_system_with_input<S, I, R, T>(system: S, input: I::Inner<'_>) -> R
 where
     S: IntoSystem<I, R, T> + 'static,
     R: 'static,
     I: SystemInput + 'static,
 {
-    let cinnog = expect_context::<Arc<Mutex<Datalayer>>>();
-    let mut data_layer = cinnog.lock().unwrap();
-
-    data_layer.run(system, input)
-}
-
-/// Use a resource from the data layer.
-pub fn use_resource<R: Resource + Clone>() -> Option<R> {
-    let cinnog = expect_context::<Arc<Mutex<Datalayer>>>();
-    let lock = cinnog.lock().unwrap();
-    lock.get_resource()
+    with_world(|world| {
+        world
+            .run_system_cached_with(system, input)
+            .unwrap_or_else(|error| panic!("failed to run system: {error}"))
+    })
 }
